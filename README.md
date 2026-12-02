@@ -1,11 +1,30 @@
 <div align="center">
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+  <h1>🎓 CAPACITY CONNECT</h1>
 
-  <h1>Built with AI Studio</h2>
+  <h3>Learn. Improve. Connect. Grow.</h3>
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+  <p>
+    A Smart Learning & Skill Development Platform
+  </p>
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+  <p>
+    Empowering learners through digital education,
+    skill development, competency mapping, and smart training.
+  </p>
+
+  <br/>
+
+  <img src="https://img.shields.io/badge/Project-Smart%20Education-blue?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/Category-Software-green?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/Status-Development-orange?style=for-the-badge" />
+
+  <br/><br/>
+
+  <p>
+    <b>Built with React.js | TypeScript | Tailwind CSS | Firebase</b>
+  </p>
 
 </div>
+
+---
