@@ -1,0 +1,159 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper Functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && getUserRole() == 'admin';
+    }
+
+    function isTrainer() {
+      return isSignedIn() && getUserRole() == 'trainer';
+    }
+
+    function isTrainee() {
+      return isSignedIn() && getUserRole() == 'trainee';
+    }
+
+    // 1. users collection (Admin accounts cannot be self-created via client)
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isOwner(userId)
+                    && request.resource.data.role in ['trainee', 'trainer']
+                    && request.resource.data.status in ['active', 'pending'];
+      allow update: if isAdmin() || (
+        isOwner(userId)
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.status == resource.data.status
+      );
+      allow delete: if isAdmin();
+    }
+
+    // 2. trainees collection
+    match /trainees/{traineeId} {
+      allow read: if isSignedIn();
+      allow create, update: if isOwner(traineeId) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // 3. trainers collection
+    match /trainers/{trainerId} {
+      allow read: if true;
+      allow create: if isOwner(trainerId) || isAdmin();
+      allow update: if isAdmin() || (
+        isOwner(trainerId)
+        && request.resource.data.approvalStatus == resource.data.approvalStatus
+      );
+      allow delete: if isAdmin();
+    }
+
+    // 4. courses collection
+    match /courses/{courseId} {
+      allow read: if resource.data.status == 'approved'
+                  || isAdmin()
+                  || (isTrainer() && resource.data.trainerId == request.auth.uid);
+      allow create: if (isTrainer() && request.resource.data.trainerId == request.auth.uid) || isAdmin();
+      allow update: if isAdmin()
+                    || (isTrainer() && resource.data.trainerId == request.auth.uid
+                        && request.resource.data.trainerId == resource.data.trainerId);
+      allow delete: if isAdmin() || (isTrainer() && resource.data.trainerId == request.auth.uid);
+    }
+
+    // 5. lessons collection
+    match /lessons/{lessonId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin() || (
+        isTrainer()
+        && get(/databases/$(database)/documents/courses/$(request.resource.data.courseId)).data.trainerId == request.auth.uid
+      );
+    }
+
+    // 6. enrollments collection
+    match /enrollments/{enrollmentId} {
+      allow read: if isAdmin()
+                  || (isSignedIn() && resource.data.traineeId == request.auth.uid)
+                  || (isTrainer() && get(/databases/$(database)/documents/courses/$(resource.data.courseId)).data.trainerId == request.auth.uid);
+      allow create: if isSignedIn() && request.resource.data.traineeId == request.auth.uid;
+      allow update: if isAdmin() || (isSignedIn() && resource.data.traineeId == request.auth.uid);
+      allow delete: if isAdmin();
+    }
+
+    // 7. materials collection
+    match /materials/{materialId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isAdmin() || (
+        isTrainer()
+        && get(/databases/$(database)/documents/courses/$(request.resource.data.courseId)).data.trainerId == request.auth.uid
+      );
+    }
+
+    // 8. skills collection
+    match /skills/{skillId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isAdmin()
+                                    || (isSignedIn() && request.resource.data.userId == request.auth.uid)
+                                    || (isSignedIn() && resource.data.userId == request.auth.uid);
+    }
+
+    // 9. quizzes collection
+    match /quizzes/{quizId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isAdmin() || isTrainer();
+    }
+
+    // 10. questions collection
+    match /questions/{questionId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isAdmin() || isTrainer();
+    }
+
+    // 11. results collection
+    match /results/{resultId} {
+      allow read: if isAdmin()
+                  || (isSignedIn() && resource.data.traineeId == request.auth.uid)
+                  || isTrainer();
+      allow create: if isSignedIn() && request.resource.data.traineeId == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    // 12. certificates collection (Publicly verifiable by Certificate ID)
+    match /certificates/{certificateId} {
+      allow read: if true;
+      allow create: if isSignedIn() && (request.resource.data.traineeId == request.auth.uid || isAdmin());
+      allow update, delete: if isAdmin();
+    }
+
+    // 13. feedback collection
+    match /feedback/{feedbackId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.traineeId == request.auth.uid) || isTrainer();
+      allow create: if isSignedIn() && request.resource.data.traineeId == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    // 14. notifications collection
+    match /notifications/{notificationId} {
+      allow read, update: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn();
+      allow delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+    }
+
+    // 15. announcements collection
+    match /announcements/{announcementId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin() || isTrainer();
+    }
+  }
+}
